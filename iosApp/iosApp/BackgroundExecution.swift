@@ -1,3 +1,4 @@
+#if os(iOS)
 import UIKit
 
 /// Keeps a user-started run alive across the foreground→background transition.
@@ -63,6 +64,18 @@ final class BackgroundExecution {
         }
     }
 }
+#else
+import Foundation
+
+/// macOS apps are not suspended by the system, so background execution bridging
+/// is a no-op. The API surface matches the iOS version so callers compile
+/// unchanged.
+final class BackgroundExecution {
+    var didExpire: Bool { false }
+    func begin(name: String, onExpire: @escaping () -> Void) {}
+    func finish() {}
+}
+#endif
 
 /// Serializes a foreground pass and a background pass within one process.
 ///

@@ -13,6 +13,9 @@ kotlin {
         listOf(iosSimulatorArm64(), iosArm64()).forEach { target ->
             target.binaries.framework { baseName = "FoxyPhotosGoogleCore" }
         }
+        macosArm64 {
+            binaries.framework { baseName = "FoxyPhotosGoogleCore" }
+        }
     }
     sourceSets {
         commonMain.dependencies { implementation(libs.kotlinx.coroutines.core) }

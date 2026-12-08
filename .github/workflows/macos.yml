@@ -1,0 +1,76 @@
+name: Verify macOS build
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-macos:
+    name: Build macOS app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build shared core for macOS
+        run: |
+          ./gradlew \
+            :core:platform:linkDebugFrameworkMacosArm64 \
+            :core:model:linkDebugFrameworkMacosArm64 \
+            :core:backup:linkDebugFrameworkMacosArm64 \
+            :provider:contract:linkDebugFrameworkMacosArm64 \
+            :provider:foundation:linkDebugFrameworkMacosArm64 \
+            :provider:google-core:linkDebugFrameworkMacosArm64 \
+            --stacktrace
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cd iosApp
+          xcodegen generate
+
+      - name: Build macOS app
+        run: |
+          xcodebuild \
+            -project iosApp/FoxyPhotos.xcodeproj \
+            -scheme FoxyPhotosMac \
+            -configuration Debug \
+            -derivedDataPath iosApp/build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package macOS app
+        run: |
+          APP_PATH=$(find iosApp/build/DerivedData -name "FoxyPhotos.app" -path "*/macOS/*" | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "FoxyPhotos.app not found, searching all paths..."
+            find iosApp/build/DerivedData -name "FoxyPhotos.app" -type d
+            APP_PATH=$(find iosApp/build/DerivedData -name "FoxyPhotos.app" -type d | head -1)
+          fi
+          echo "Found app at: $APP_PATH"
+          cd "$(dirname "$APP_PATH")"
+          zip -r "$GITHUB_WORKSPACE/FoxyPhotos-macOS.zip" FoxyPhotos.app
+          ls -lh "$GITHUB_WORKSPACE/FoxyPhotos-macOS.zip"
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: FoxyPhotos-macOS
+          path: FoxyPhotos-macOS.zip
+          if-no-files-found: error

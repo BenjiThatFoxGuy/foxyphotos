@@ -1,3 +1,4 @@
+#if os(iOS)
 import ActivityKit
 import Foundation
 
@@ -47,3 +48,12 @@ enum AlbumIndexActivity {
         }
     }
 }
+#else
+/// macOS has no Live Activities. The API surface matches so callers compile
+/// unchanged.
+enum AlbumIndexActivity {
+    static func start(name: String) {}
+    static func update(phase: String, completed: Int, total: Int, failed: Int, library: String) {}
+    static func end() {}
+}
+#endif

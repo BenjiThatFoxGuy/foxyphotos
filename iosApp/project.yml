@@ -5,6 +5,7 @@ options:
   # the app, so the whole app moves to that floor.
   deploymentTarget:
     iOS: "16.1"
+    macOS: "13.0"
   createIntermediateGroups: true
 
 settings:
@@ -136,6 +137,46 @@ targets:
         embedType: embed
       - target: FoxyPhotosLiveActivity
 
+  # Native macOS app. Compiles the same Swift sources as the iOS targets;
+  # platform guards (#if os) exclude iOS-only code paths. No Live Activity
+  # extension or background task scheduling on macOS.
+  FoxyPhotosMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: iosApp
+      - path: Shared/AlbumIndexAttributes.swift
+    info:
+      path: MacInfo.plist
+      properties:
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleDisplayName: FoxyPhotos
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSPhotoLibraryUsageDescription: "FoxyPhotos backs up the photos and videos you choose to a provider you own."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: gay.benjifox.foxyphotos.mac
+        PRODUCT_NAME: FoxyPhotos
+    dependencies:
+      - framework: ../core/platform/build/bin/macosArm64/debugFramework/FoxyPhotosPlatform.framework
+        embedType: embed
+      - framework: ../core/model/build/bin/macosArm64/debugFramework/FoxyPhotosModel.framework
+        embedType: embed
+      - framework: ../core/backup/build/bin/macosArm64/debugFramework/FoxyPhotosBackup.framework
+        embedType: embed
+      - framework: ../provider/contract/build/bin/macosArm64/debugFramework/FoxyPhotosContract.framework
+        embedType: embed
+      - framework: ../provider/foundation/build/bin/macosArm64/debugFramework/FoxyPhotosFoundation.framework
+        embedType: embed
+      - framework: ../provider/google-core/build/bin/macosArm64/debugFramework/FoxyPhotosGoogleCore.framework
+        embedType: embed
+
   # Displays the Live Activity. ActivityAttributes is shared source: the app
   # starts and updates the activity, this target only renders its content state.
   FoxyPhotosLiveActivity:
@@ -179,6 +220,14 @@ schemes:
       targets:
         FoxyPhotosDevice: all
         FoxyPhotosLiveActivity: all
+    archive:
+      config: Debug
+    run:
+      config: Debug
+  FoxyPhotosMac:
+    build:
+      targets:
+        FoxyPhotosMac: all
     archive:
       config: Debug
     run:

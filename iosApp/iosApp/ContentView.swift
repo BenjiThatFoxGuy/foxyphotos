@@ -1,6 +1,11 @@
 import Photos
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
+#if canImport(AppKit)
+import AppKit
+#endif
 
 private struct PhotoAlbum: Identifiable, Sendable {
     static let cameraRollId = "foxyphotos:camera-roll"
@@ -109,9 +114,11 @@ private final class PhotoSelection: ObservableObject {
 struct ContentView: View {
     @StateObject private var selection = PhotoSelection()
     @State private var importingCredential = false
+    #if os(iOS)
     @State private var showingPrivatePicker = false
     @State private var pickerForBackup = false
     @State private var pickerReport: String?
+    #endif
     @State private var credentialInput = ""
     @State private var credentialConfigured = GoogleCredentialStore.isConfigured
     @State private var credentialError: String?
@@ -134,9 +141,14 @@ struct ContentView: View {
                         if selection.access == .denied || selection.access == .restricted {
                             Text("Photos access is off. Enable it in Settings to choose albums.")
                                 .foregroundStyle(.secondary)
+                            #if os(iOS)
                             if let settings = URL(string: UIApplication.openSettingsURLString) {
                                 Link("Open Settings", destination: settings)
                             }
+                            #elseif os(macOS)
+                            Text("Open System Settings > Privacy & Security > Photos to grant access.")
+                                .foregroundStyle(.secondary)
+                            #endif
                         } else {
                             Button("Choose Photos access") { selection.requestAccess() }
                         }
@@ -144,8 +156,13 @@ struct ContentView: View {
                 } else {
                     if selection.access == .limited {
                         Section {
+                            #if os(iOS)
                             Text("Only photos you allowed are visible. Change the selection in iOS Settings to include more.")
                                 .foregroundStyle(.secondary)
+                            #else
+                            Text("Only photos you allowed are visible.")
+                                .foregroundStyle(.secondary)
+                            #endif
                         }
                     }
                     Section("Albums to back up") {
@@ -186,15 +203,22 @@ struct ContentView: View {
                     Section("Backup") {
                         Toggle("Delete confirmed originals after backup", isOn: $deleteConfirmedOriginals)
                             .disabled(isBackingUp)
+                        #if os(iOS)
                         Text("iOS will confirm deletion of simple originals only, after Google confirms and the receipt is saved. Live Photos and edited assets are kept.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        #else
+                        Text("macOS will confirm deletion of simple originals only, after Google confirms and the receipt is saved. Live Photos and edited assets are kept.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        #endif
                         Button("Back up selected albums") { startBackup() }
                             .disabled(isBackingUp || selection.isRefreshing || !credentialConfigured || selection.selected.isEmpty)
+                        #if os(iOS)
                         Button("Back up a few picked photos") {
                             pickerForBackup = true
                             showingPrivatePicker = true
                         }
                         .disabled(isBackingUp || !credentialConfigured)
+                        #endif
                         if isBackingUp {
                             ProgressView("Backing up… \(Int(backupProgress * 100))%", value: backupProgress, total: 1)
                                 .progressViewStyle(.linear)
@@ -217,6 +241,7 @@ struct ContentView: View {
                         }
                     }
                 }
+                #if os(iOS)
                 Section("Private picker test") {
                     Button("Inspect a few photos with iOS picker") {
                         pickerForBackup = false
@@ -230,6 +255,7 @@ struct ContentView: View {
                         Text(pickerReport).font(.footnote).textSelection(.enabled)
                     }
                 }
+                #endif
             }
             .navigationTitle("FoxyPhotos")
             .toolbar {
@@ -248,6 +274,7 @@ struct ContentView: View {
                 if IOSAlbumIndexer.hasIncompleteRefresh() { refreshAlbumLibrary() }
             }
             .onChange(of: scenePhase) { phase in
+                #if os(iOS)
                 // Submit the processing task only once the app is actually
                 // backgrounded. Submitting earlier lets the scheduler fire it
                 // while the foreground run is still writing, and the two passes
@@ -261,6 +288,7 @@ struct ContentView: View {
                 if phase == .background, isIndexing {
                     IOSBackgroundJobs.scheduleIndex()
                 }
+                #endif
                 // A brief notification-shade visit may have interrupted a
                 // foreground request before its failure callback ran. Once the
                 // app is active again, continue the saved page prefix.
@@ -273,6 +301,7 @@ struct ContentView: View {
                     }
                 }
             }
+            #if os(iOS)
             .sheet(isPresented: $showingPrivatePicker) {
                 PrivatePhotoPicker(inspectFiles: !pickerForBackup) { report, ids, inaccessible in
                     let backingUp = pickerForBackup
@@ -287,6 +316,7 @@ struct ContentView: View {
                     } else if !report.isEmpty { pickerReport = report }
                 }
             }
+            #endif
             .sheet(isPresented: $importingCredential, onDismiss: {
                 credentialInput = ""
                 credentialError = nil
@@ -299,7 +329,9 @@ struct ContentView: View {
                             .frame(height: 120)
                             .scrollContentBackground(.hidden)
                             .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                            #if os(iOS)
                             .textInputAutocapitalization(.never)
+                            #endif
                             .autocorrectionDisabled()
                             .privacySensitive()
                             .accessibilityLabel("Google Photos credential")
@@ -310,7 +342,9 @@ struct ContentView: View {
                     }
                     .padding()
                     .navigationTitle("Google credential")
+                    #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
+                    #endif
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancel") { credentialInput = ""; importingCredential = false }
@@ -333,7 +367,9 @@ struct ContentView: View {
                         }
                     }
                 }
+                #if os(iOS)
                 .presentationDetents([.medium])
+                #endif
             }
         }
     }
@@ -379,7 +415,7 @@ struct ContentView: View {
                 }
                 if result.deletionRequested > 0 {
                     backupStatus! += result.deletionSucceeded
-                        ? " \(result.deletionRequested) originals deleted with iOS approval."
+                        ? " \(result.deletionRequested) originals deleted with approval."
                         : " Original deletion wasn't completed; confirmed backups remain saved."
                 }
                 if result.deletionIneligible > 0 {
@@ -418,12 +454,16 @@ struct ContentView: View {
                 }
                 indexStatus = "\(result.albumCount) Google albums cached. \(result.source)."
             } catch is CancellationError {
+                #if os(iOS)
                 IOSBackgroundJobs.scheduleIndex()
-                indexStatus = "Album refresh interrupted. Saved pages will resume in the background or when you reopen the app."
+                #endif
+                indexStatus = "Album refresh interrupted. Saved pages will resume when you reopen the app."
             } catch {
+                #if os(iOS)
                 if IOSAlbumIndexer.hasIncompleteRefresh() {
                     IOSBackgroundJobs.scheduleIndex()
                 }
+                #endif
                 let failure = error as? BackupFailure
                 let reason = failure?.message ?? String(error.localizedDescription.prefix(200))
                 indexStatus = reason.isEmpty
