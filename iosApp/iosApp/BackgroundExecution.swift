@@ -65,6 +65,8 @@ final class BackgroundExecution {
     }
 }
 #else
+import Foundation
+
 /// macOS apps are not suspended by the system, so background execution bridging
 /// is a no-op. The API surface matches the iOS version so callers compile
 /// unchanged.
