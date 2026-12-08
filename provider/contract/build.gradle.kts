@@ -17,10 +17,13 @@ kotlin {
     }
 
     // Kotlin/Native cannot link Apple targets on non-macOS hosts, so the iOS
-    // targets and their framework binaries are only declared on macOS.
+    // and macOS targets and their framework binaries are only declared on macOS.
     if (System.getProperty("os.name").startsWith("Mac OS")) {
         listOf(iosSimulatorArm64(), iosArm64()).forEach { target ->
             target.binaries.framework { baseName = "FoxyPhotosContract" }
+        }
+        macosArm64 {
+            binaries.framework { baseName = "FoxyPhotosContract" }
         }
     }
 
