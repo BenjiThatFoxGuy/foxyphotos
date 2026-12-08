@@ -1,3 +1,4 @@
+#if os(iOS)
 import BackgroundTasks
 import Foundation
 
@@ -85,3 +86,4 @@ enum IOSBackgroundJobs {
         task.expirationHandler = { work.cancel() }
     }
 }
+#endif

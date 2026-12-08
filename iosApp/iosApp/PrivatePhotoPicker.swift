@@ -1,3 +1,4 @@
+#if os(iOS)
 import Foundation
 import Photos
 import PhotosUI
@@ -108,3 +109,4 @@ struct PrivatePhotoPicker: UIViewControllerRepresentable {
         }
     }
 }
+#endif
